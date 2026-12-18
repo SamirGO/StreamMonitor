@@ -1,0 +1,13 @@
+{
+  "interval": 10,
+  "timeout": 5,
+  "stall_after": 30,
+  "workers": 4,
+  "streams": [
+    {
+      "name": "Local demo",
+      "kind": "hls",
+      "url": "http://127.0.0.1:9000/stream.m3u8"
+    }
+  ]
+}
