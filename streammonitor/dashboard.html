@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StreamMonitor</title>
+<style>
+:root{color-scheme:dark;--bg:#0c121c;--panel:#141e2c;--border:#263447;--muted:#9bacc0;--green:#57dba4;--red:#fc8892;--amber:#f5bc73}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f1f5fb;font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:38px 24px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:27px;letter-spacing:-.6px;margin:0}h2{font-size:17px;margin:0 0 16px}.mark{display:inline-flex;gap:12px;align-items:center}.logo{color:var(--green);font-size:30px;font-weight:bold}.muted,small{color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0}.metric,.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}.metric strong{font-size:33px;display:block;line-height:1.4;font-variant-numeric:tabular-nums}.panel{margin:16px 0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:660px;text-align:left}th{font-size:12px;text-transform:uppercase;color:var(--muted);font-weight:600}td,th{padding:13px 10px;border-bottom:1px solid var(--border)}tbody tr:last-child td{border:0}.up{color:var(--green)}.down{color:var(--red)}.stalled{color:var(--amber)}.pill{font-weight:650;font-size:12px;text-transform:uppercase;white-space:nowrap}.events{padding:0;margin:0;list-style:none}.events li{padding:12px 0;border-bottom:1px solid var(--border);display:flex;gap:15px;align-items:baseline;flex-wrap:wrap}.events li:last-child{border:0}.time{min-width:78px;font-variant-numeric:tabular-nums}.empty{color:var(--muted);padding:18px 0}#status{font-size:13px}.detail{max-width:340px}@media(max-width:650px){main{padding:22px 12px}.metrics{grid-template-columns:1fr 1fr}.metric,.panel{padding:14px}}
+</style></head><body><main>
+<header><div class="mark"><span class="logo" aria-hidden="true">≋</span><h1>StreamMonitor</h1></div><span id="status" class="muted" role="status">Waiting for checks…</span></header>
+<section class="metrics" aria-label="Stream summary"><div class="metric"><small>Total streams</small><strong id="total">—</strong></div><div class="metric"><small>Healthy</small><strong id="healthy" class="up">—</strong></div><div class="metric"><small>Down</small><strong id="down" class="down">—</strong></div><div class="metric"><small>Stalled</small><strong id="stalled" class="stalled">—</strong></div></section>
+<section class="panel"><h2>Streams</h2><div class="scroll"><table><thead><tr><th>Name</th><th>Protocol</th><th>Status</th><th>Probe time</th><th>Details</th></tr></thead><tbody id="streams"><tr><td colspan="5" class="muted">Waiting for first check</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Status changes</h2><ul id="events" class="events"><li class="muted">No events yet</li></ul></section></main>
+<script>
+const el=(id)=>document.getElementById(id);
+function make(tag,text,cls){let node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node}
+function render(data){
+const streams=data.streams;el('total').textContent=streams.length;
+for(const [id,key] of [['healthy','up'],['down','down'],['stalled','stalled']])el(id).textContent=streams.filter(s=>s.status===key).length;
+el('status').textContent=streams.length?'Last check: '+new Date(streams[0].checked_at).toLocaleTimeString():'Waiting for checks…';
+const table=el('streams');table.replaceChildren();
+for(const s of streams){let tr=document.createElement('tr');for(const value of [s.name,s.kind.toUpperCase()])tr.append(make('td',value));let td=document.createElement('td');td.append(make('span',s.status,'pill '+s.status));tr.append(td,make('td',s.latency_ms+' ms'),make('td',[s.detail,s.video,s.audio,s.sequence===null?null:'Sequence '+s.sequence].filter(Boolean).join(' · '),'detail'));table.append(tr)}
+if(!streams.length){let tr=document.createElement('tr');let td=make('td','Waiting for first check','muted');td.colSpan=5;tr.append(td);table.append(tr)}
+const events=el('events');events.replaceChildren();for(const e of data.events){const li=document.createElement('li');li.append(make('small',new Date(e.at).toLocaleTimeString(),'time'),make('strong',e.name),make('span',(e.from||'initial')+' → '+e.to,'pill '+e.to),make('span',e.detail,'muted'));events.append(li)}
+if(!data.events.length)events.append(make('li','No events yet','muted'))
+}
+async function refresh(){try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error();render(await r.json())}catch{el('status').textContent='Dashboard disconnected — retrying'}finally{setTimeout(refresh,2000)}}refresh();
+</script></body></html>
